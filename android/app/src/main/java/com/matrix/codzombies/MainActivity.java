@@ -157,12 +157,19 @@ public final class MainActivity extends Activity implements SensorEventListener 
         runtimeCard.addView(runtimeNote);
         content.addView(runtimeCard, sectionParams());
 
+        TextView gateTitle = text("RUNTIME COMPATIBILITY GATE", 14, 0xffff4a4a, true);
+        content.addView(gateTitle, topMargin());
+        LinearLayout gateCard = card();
+        TextView gateText = text("CHECKING ANDROID RUNTIME PREREQUISITES...", 11, 0xffdddddd, false);
+        gateCard.addView(gateText);
+        content.addView(gateCard, sectionParams());
+
         setContentView(root);
         new Thread(() -> {
             final String result = DeviceProbe.inspect(this);
             runOnUiThread(() -> deviceText.setText(result));
         }, "matrix-device-probe").start();
-        updateStats.run();
+        new Thread(() -> {\n            final String gate = RuntimePreflight.inspect(this);\n            runOnUiThread(() -> gateText.setText(gate));\n        }, "matrix-runtime-preflight").start();\n        updateStats.run();
     }
 
     private int dp(int value) {
