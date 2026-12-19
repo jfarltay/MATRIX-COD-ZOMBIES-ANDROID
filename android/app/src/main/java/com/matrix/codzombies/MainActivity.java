@@ -80,69 +80,136 @@ public final class MainActivity extends Activity implements SensorEventListener 
         gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xff080a0e);
+        root.setBackgroundColor(0xff08090d);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(18, 16, 18, 8);
-        TextView heading = new TextView(this);
-        heading.setText("MATRIX  /  COD ZOMBIES");
-        heading.setTextColor(0xffff3333);
-        heading.setTextSize(23);
-        content.addView(heading);
+        content.setPadding(dp(14), dp(12), dp(14), dp(16));
+        scroll.addView(content);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView hint = new TextView(this);
-        hint.setText("IMPORT YOUR PC GAME FILES");
-        hint.setTextColor(0xffbbbbbb);
-        hint.setTextSize(12);
-        content.addView(hint);
+        LinearLayout hero = card();
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(14), dp(12), dp(14), dp(12));
+        ZombieArtView zombie = new ZombieArtView(this);
+        hero.addView(zombie, new LinearLayout.LayoutParams(dp(112), dp(112)));
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        TextView heading = text("MATRIX", 28, 0xffff333f, true);
+        brand.addView(heading);
+        TextView sub = text("COD ZOMBIES  /  ANDROID", 15, 0xffffffff, true);
+        brand.addView(sub);
+        TextView tagline = text("PLAY  •  SURVIVE  •  ENJOY", 11, 0xffffbd35, true);
+        brand.addView(tagline);
+        hero.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(hero, sectionParams());
 
-        deviceText = new TextView(this);
-        deviceText.setTextColor(0xffbbbbbb);
-        deviceText.setTextSize(11);
-        deviceText.setText("DEVICE PREFLIGHT: CHECKING GPU / ABI...");
-        content.addView(deviceText);
+        TextView deviceTitle = text("DEVICE PREFLIGHT", 14, 0xffff4a4a, true);
+        content.addView(deviceTitle, topMargin());
+        deviceText = text("CHECKING GPU / ABI / VULKAN...", 11, 0xffd2d2d2, false);
+        LinearLayout deviceCard = card();
+        deviceCard.addView(deviceText);
+        content.addView(deviceCard, sectionParams());
 
-        LinearLayout imports = new LinearLayout(this);
-        Button folder = new Button(this);
-        folder.setText("SELECT GAME FOLDER");
+        TextView importTitle = text("GAME LIBRARY  /  IMPORT", 14, 0xffff4a4a, true);
+        content.addView(importTitle, topMargin());
+        LinearLayout imports = card();
+        imports.setOrientation(LinearLayout.HORIZONTAL);
+        Button folder = actionButton("IMPORT GAME FOLDER");
         folder.setOnClickListener(v -> pickFolder());
-        imports.addView(folder, new LinearLayout.LayoutParams(0, 56, 1));
-        Button zip = new Button(this);
-        zip.setText("SELECT ZIP");
+        imports.addView(folder, new LinearLayout.LayoutParams(0, dp(52), 1));
+        Button zip = actionButton("IMPORT ZIP");
         zip.setOnClickListener(v -> pickZip());
-        imports.addView(zip, new LinearLayout.LayoutParams(0, 56, 1));
-        content.addView(imports);
+        LinearLayout.LayoutParams zipParams = new LinearLayout.LayoutParams(0, dp(52), 1);
+        zipParams.leftMargin = dp(8);
+        imports.addView(zip, zipParams);
+        content.addView(imports, sectionParams());
 
-        libraryText = new TextView(this);
-        libraryText.setTextColor(0xffeeeeee);
-        libraryText.setTextSize(12);
-        libraryText.setText("GAME LIBRARY: NO SOURCE SELECTED");
-        content.addView(libraryText);
+        libraryText = text("NO GAME SOURCE SELECTED", 12, 0xffeeeeee, false);
+        LinearLayout libraryCard = card();
+        libraryCard.addView(libraryText);
+        content.addView(libraryCard, sectionParams());
 
-        stats = new TextView(this);
-        stats.setTextColor(0xffeeeeee);
-        stats.setTextSize(13);
-        content.addView(stats);
+        TextView performanceTitle = text("PERFORMANCE CONTROL", 14, 0xffff4a4a, true);
+        content.addView(performanceTitle, topMargin());
+        LinearLayout performanceCard = card();
+        performanceCard.setOrientation(LinearLayout.VERTICAL);
+        AdaptiveSettings.attach(this, performanceCard);
+        content.addView(performanceCard, sectionParams());
 
-        gyroText = new TextView(this);
-        gyroText.setTextColor(0xffbbbbbb);
-        gyroText.setTextSize(12);
-        content.addView(gyroText);
+        TextView monitorTitle = text("LIVE DEVICE MONITOR", 14, 0xffff4a4a, true);
+        content.addView(monitorTitle, topMargin());
+        LinearLayout monitor = card();
+        monitor.setOrientation(LinearLayout.VERTICAL);
+        stats = text("INITIALIZING MONITOR...", 12, 0xffeeeeee, false);
+        monitor.addView(stats);
+        gyroText = text("GYROSCOPE: WAITING", 11, 0xffbbbbbb, false);
+        monitor.addView(gyroText);
+        content.addView(monitor, sectionParams());
 
-        LinearLayout presets = new LinearLayout(this);
-        presets.setGravity(Gravity.CENTER);
-        addPreset(presets, "4 GB", 70);
-        addPreset(presets, "6 GB", 85);
-        addPreset(presets, "8 GB", 100);
-        content.addView(presets);
-        AdaptiveSettings.attach(this, content);
-        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        TextView runtime = text("WINDOWS RUNTIME: NOT CONNECTED", 13, 0xffffc04d, true);
+        LinearLayout runtimeCard = card();
+        runtimeCard.addView(runtime);
+        TextView runtimeNote = text("Files can be scanned, but the Windows game is not launched yet. Runtime compatibility testing is the next gate.", 11, 0xffcccccc, false);
+        runtimeCard.addView(runtimeNote);
+        content.addView(runtimeCard, sectionParams());
+
         setContentView(root);
         new Thread(() -> {
             final String result = DeviceProbe.inspect(this);
             runOnUiThread(() -> deviceText.setText(result));
         }, "matrix-device-probe").start();
         updateStats.run();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private LinearLayout card() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xff14161d);
+        bg.setCornerRadius(dp(12));
+        bg.setStroke(dp(1), 0xff65232b);
+        box.setBackground(bg);
+        return box;
+    }
+
+    private LinearLayout.LayoutParams sectionParams() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(7);
+        return p;
+    }
+
+    private LinearLayout.LayoutParams topMargin() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        return p;
+    }
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
+        return t;
+    }
+
+    private Button actionButton(String value) {
+        Button b = new Button(this);
+        b.setText(value);
+        b.setTextSize(11);
+        b.setTextColor(0xffffffff);
+        b.setAllCaps(false);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff9f1825));
+        return b;
     }
 
     private void pickFolder() {
