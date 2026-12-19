@@ -29,3 +29,11 @@ This is a cooked Windows build, not an Android build. The Windows executable and
 1. Inspect the IoStore metadata and executable version information further to identify the engine/build.
 2. Determine whether the user can provide the original Unreal project/source or an official Android build of this same project.
 3. Only then choose a technically valid Android integration path. Do not upload the original game archive or copyrighted game payloads to this repository.
+
+
+## Game source selection milestone
+- Added Android Storage Access Framework selection for a game folder and a ZIP file.
+- Added a bounded folder scan and ZIP central-directory scan for Windows executables and Unreal IoStore files (`.exe`, `.utoc`, `.ucas`, `.pak`).
+- The UI reports detected file counts and whether an Unreal IoStore pair is present.
+- This milestone identifies files only: it does not extract the ZIP, copy the game into app storage, execute the Windows EXE, or connect an Unreal runtime.
+- ZIP inspection temporarily copies the selected archive into the app cache; very large ZIP files may exceed available storage. Split 7z archives are not supported by this picker yet.
