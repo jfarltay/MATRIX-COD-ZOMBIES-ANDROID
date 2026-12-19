@@ -1,39 +1,37 @@
 # Port status and next gate
 
-## Archive inspection
-- The eight split 7z volumes were joined locally and opened successfully with libarchive.
-- The archive contains 80 entries.
-- The staged build is Windows x64: `ProjectAether-Win64-Shipping.exe` is a PE32+ x86-64 executable.
-- The package uses Unreal Engine packaging conventions and IoStore containers: `.utoc` + `.ucas`, plus a small `.pak`.
-- Main content container: `ProjectAether-Windows.ucas` (4,260,395,424 bytes).
-- Project/runtime identifiers found: `ProjectAether`; the executable contains Unreal Engine runtime symbols and Windows-specific D3D/XAudio paths.
-- No Android executable, Android libraries, Unreal project source, or editable project files were present in the archive listing.
+## Confirmed game package facts
+- Eight split 7z volumes were joined; archive header and next-header CRC checks passed.
+- The archive metadata lists 80 entries.
+- The extracted executable is `ProjectAether-Win64-Shipping.exe` (133,291,008 bytes).
+- PE inspection confirms PE32+ x86-64 (`Machine=0x8664`, optional-header magic `0x20b`).
+- The extracted metadata/content files currently present in the inspection directory are:
+  - `ProjectAether-Windows.utoc` (11,455,962 bytes)
+  - `global.utoc` (662 bytes)
+  - `ProjectAether-Windows.pak` (18,596,468 bytes)
+  - `ProjectAether-Win64-Shipping.exe` (133,291,008 bytes)
+- The archive metadata indicates an Unreal IoStore package. However, the large `.ucas` payload has NOT been extracted and verified as a local file yet.
+- The package is a Windows x64 build. No Android executable, Android native libraries, or editable Unreal project/source have been identified.
 
 ## What this means
-This is a cooked Windows build, not an Android build. The Windows executable and Windows-specific binaries cannot be used as the Android runtime. The cooked content may help identify and recover assets, but it does not replace the original Unreal project/source or an Android-capable build pipeline. The exact Unreal Engine version and whether the cooked assets can be reused on Android are not confirmed yet.
+The current game files are not an Android build. The Windows EXE cannot be launched as a native Android app. A game-specific Android launcher can select and inspect the folder/ZIP, but actual gameplay requires a compatible execution path (for example, a suitable Windows compatibility runtime) or an Android build made from the original Unreal project/source. Feasibility and performance for this exact build are not yet established.
 
-## Android foundation
+## Android app status
 - Landscape Android application host.
-- Initial touch HUD placeholders and gyroscope reading.
-- FPS/UI sampling, process memory, and Android thermal telemetry.
-- 4 GB / 6 GB / 8 GB device profile placeholders.
+- Folder and ZIP selection.
+- Bounded folder scan and ZIP central-directory scan for `.exe`, `.utoc`, `.ucas`, and `.pak`.
+- Gyroscope reading and basic device telemetry.
+- 4 GB / 6 GB / 8 GB profile placeholders.
+- No playable game runtime, no real in-game touch mapping, and no verified APK yet.
 
-## Not yet implemented or verified
-- Original game runtime integration.
-- Touch controls connected to a game engine.
-- Real render-scale/quality controls or asset streaming.
-- Verified FPS targets or a playable APK.
-- Full archive payload integrity beyond the archive headers and successful metadata reads.
+## Next technical gates
+1. Complete extraction and verification of the large IoStore `.ucas` payload and inspect its metadata.
+2. Identify the exact Unreal Engine build/version and graphics API requirements from the executable and package metadata.
+3. Evaluate a game-specific Windows compatibility runtime on Android. Do not assume it will work until tested with this exact executable.
+4. If compatibility is not viable, obtain the original Unreal project/source and build an Android target.
 
-## Required next
-1. Inspect the IoStore metadata and executable version information further to identify the engine/build.
-2. Determine whether the user can provide the original Unreal project/source or an official Android build of this same project.
-3. Only then choose a technically valid Android integration path. Do not upload the original game archive or copyrighted game payloads to this repository.
-
-
-## Game source selection milestone
-- Added Android Storage Access Framework selection for a game folder and a ZIP file.
-- Added a bounded folder scan and ZIP central-directory scan for Windows executables and Unreal IoStore files (`.exe`, `.utoc`, `.ucas`, `.pak`).
-- The UI reports detected file counts and whether an Unreal IoStore pair is present.
-- This milestone identifies files only: it does not extract the ZIP, copy the game into app storage, execute the Windows EXE, or connect an Unreal runtime.
-- ZIP inspection temporarily copies the selected archive into the app cache; very large ZIP files may exceed available storage. Split 7z archives are not supported by this picker yet.
+## Important limits
+- The current folder/ZIP picker scans files; it does not extract or execute them.
+- ZIP scanning temporarily copies the archive into app cache, so very large ZIPs may exceed available storage.
+- Split 7z import is not implemented in the Android picker.
+- Original game archives and copyrighted game payloads must stay out of this GitHub repository.
