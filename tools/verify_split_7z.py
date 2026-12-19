@@ -18,7 +18,7 @@ def main() -> int:
     parser.add_argument("first_volume")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    prefix = args.first_volume[:-3] if args.first_volume.endswith(".001") else args.first_volume
+    prefix = args.first_volume[:-4] if args.first_volume.endswith(".001") else args.first_volume
     volumes = sorted(glob.glob(prefix + ".*"))
     if not volumes or volumes[0] != args.first_volume:
         raise SystemExit("Could not find the first volume and its numbered siblings.")
