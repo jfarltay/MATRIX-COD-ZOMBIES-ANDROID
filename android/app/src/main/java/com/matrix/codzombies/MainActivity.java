@@ -169,7 +169,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
             final String result = DeviceProbe.inspect(this);
             runOnUiThread(() -> deviceText.setText(result));
         }, "matrix-device-probe").start();
-        new Thread(() -> {\n            final String gate = RuntimePreflight.inspect(this);\n            runOnUiThread(() -> gateText.setText(gate));\n        }, "matrix-runtime-preflight").start();\n        updateStats.run();
+        new Thread(() -> {
+            final String gate = RuntimePreflight.inspect(this);
+            runOnUiThread(() -> gateText.setText(gate));
+        }, "matrix-runtime-preflight").start();
+        updateStats.run();
     }
 
     private int dp(int value) {
