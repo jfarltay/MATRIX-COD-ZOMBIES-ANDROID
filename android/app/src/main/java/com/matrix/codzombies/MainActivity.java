@@ -37,7 +37,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private static final int PICK_FOLDER = 41, PICK_ZIP = 42;
     private SensorManager sensorManager;
     private Sensor gyro;
-    private TextView stats, gyroText, libraryText;
+    private TextView stats, gyroText, libraryText, deviceText;
     private String profile = "4 GB";
     private int renderScale = 70;
     private long previousFrame;
@@ -96,6 +96,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
         hint.setTextSize(12);
         content.addView(hint);
 
+        deviceText = new TextView(this);
+        deviceText.setTextColor(0xffbbbbbb);
+        deviceText.setTextSize(11);
+        deviceText.setText("DEVICE PREFLIGHT: CHECKING GPU / ABI...");
+        content.addView(deviceText);
+
         LinearLayout imports = new LinearLayout(this);
         Button folder = new Button(this);
         folder.setText("SELECT GAME FOLDER");
@@ -131,6 +137,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
         content.addView(presets);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        new Thread(() -> {
+            final String result = DeviceProbe.inspect(this);
+            runOnUiThread(() -> deviceText.setText(result));
+        }, "matrix-device-probe").start();
         updateStats.run();
     }
 
