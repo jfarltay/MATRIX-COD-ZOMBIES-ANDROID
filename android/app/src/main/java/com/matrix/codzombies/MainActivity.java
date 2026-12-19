@@ -57,7 +57,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             long sum = 0;
             for (int i = 0; i < count; i++) sum += samples[i];
             double fps = sum == 0 ? 0 : count * 1_000_000_000.0 / sum;
-            int pssMb = Debug.getPss() / 1024;
+            int pssMb = (int) (Debug.getPss() / 1024L);
             int thermal = -1;
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 PowerManager pm = getSystemService(PowerManager.class);
