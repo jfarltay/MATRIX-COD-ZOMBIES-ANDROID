@@ -135,6 +135,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         addPreset(presets, "6 GB", 85);
         addPreset(presets, "8 GB", 100);
         content.addView(presets);
+        AdaptiveSettings.attach(this, content);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         new Thread(() -> {
