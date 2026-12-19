@@ -1,9 +1,13 @@
 package com.matrix.codzombies;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.PowerManager;
+import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.hardware.Sensor;
@@ -15,12 +19,25 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.Locale;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.zip.ZipFile;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.io.File;
+import java.io.InputStream;
+import java.io.FileOutputStream;
 
-/** Android input/performance shell. It deliberately does not pretend the game runtime is connected. */
+/**
+ * MATRIX game-library shell. Imports and identifies a PC game package; it does not
+ * execute Windows binaries or claim that an Android Unreal runtime is connected.
+ */
 public final class MainActivity extends Activity implements SensorEventListener {
+    private static final int PICK_FOLDER = 41, PICK_ZIP = 42;
     private SensorManager sensorManager;
     private Sensor gyro;
-    private TextView stats, gyroText;
+    private TextView stats, gyroText, libraryText;
     private String profile = "4 GB";
     private int renderScale = 70;
     private long previousFrame;
@@ -47,7 +64,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if (pm != null) thermal = pm.getCurrentThermalStatus();
             }
             stats.setText(String.format(Locale.US,
-                "FPS  %.0f\nFRAME SAMPLES  %d\nPROCESS PSS  %d MB\nPROFILE  %s\nRENDER SCALE TARGET  %d%%\nTHERMAL STATUS  %d\n\nGAME RUNTIME  NOT CONNECTED",
+                "UI FPS  %.0f\nSAMPLES  %d\nPROCESS PSS  %d MB\nPROFILE  %s\nQUALITY TARGET  %d%%\nTHERMAL  %d\n\nGAME RUNTIME  NOT CONNECTED",
                 fps, count, pssMb, profile, renderScale, thermal));
             gyroText.setText(gyro == null ? "GYROSCOPE  NOT AVAILABLE" :
                 String.format(Locale.US, "GYRO  %.2f  %.2f  %.2f", gx, gy, gz));
@@ -64,49 +81,164 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xff080a0e);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(18, 16, 18, 8);
         TextView heading = new TextView(this);
         heading.setText("MATRIX  /  COD ZOMBIES");
         heading.setTextColor(0xffff3333);
         heading.setTextSize(23);
-        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        hp.topMargin = 18;
-        root.addView(heading, hp);
+        content.addView(heading);
+
+        TextView hint = new TextView(this);
+        hint.setText("IMPORT YOUR PC GAME FILES");
+        hint.setTextColor(0xffbbbbbb);
+        hint.setTextSize(12);
+        content.addView(hint);
+
+        LinearLayout imports = new LinearLayout(this);
+        Button folder = new Button(this);
+        folder.setText("SELECT GAME FOLDER");
+        folder.setOnClickListener(v -> pickFolder());
+        imports.addView(folder, new LinearLayout.LayoutParams(0, 56, 1));
+        Button zip = new Button(this);
+        zip.setText("SELECT ZIP");
+        zip.setOnClickListener(v -> pickZip());
+        imports.addView(zip, new LinearLayout.LayoutParams(0, 56, 1));
+        content.addView(imports);
+
+        libraryText = new TextView(this);
+        libraryText.setTextColor(0xffeeeeee);
+        libraryText.setTextSize(12);
+        libraryText.setText("GAME LIBRARY: NO SOURCE SELECTED");
+        content.addView(libraryText);
 
         stats = new TextView(this);
         stats.setTextColor(0xffeeeeee);
-        stats.setTextSize(14);
-        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        sp.setMargins(20, 65, 0, 0);
-        root.addView(stats, sp);
+        stats.setTextSize(13);
+        content.addView(stats);
 
         gyroText = new TextView(this);
         gyroText.setTextColor(0xffbbbbbb);
         gyroText.setTextSize(12);
-        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        gp.bottomMargin = 14;
-        root.addView(gyroText, gp);
-
-        LinearLayout hud = new LinearLayout(this);
-        hud.setGravity(Gravity.CENTER);
-        String[] labels = {"MOVE", "LOOK", "FIRE", "AIM", "RELOAD", "JUMP"};
-        for (String label : labels) {
-            Button button = new Button(this);
-            button.setText(label);
-            button.setTextSize(9);
-            hud.addView(button, new LinearLayout.LayoutParams(0, 112, 1));
-        }
-        FrameLayout.LayoutParams hdp = new FrameLayout.LayoutParams(-1, 120, Gravity.BOTTOM);
-        hdp.setMargins(8, 0, 8, 48);
-        root.addView(hud, hdp);
+        content.addView(gyroText);
 
         LinearLayout presets = new LinearLayout(this);
         presets.setGravity(Gravity.CENTER);
         addPreset(presets, "4 GB", 70);
         addPreset(presets, "6 GB", 85);
         addPreset(presets, "8 GB", 100);
-        root.addView(presets, new FrameLayout.LayoutParams(-1, 54, Gravity.BOTTOM));
+        content.addView(presets);
+        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         updateStats.run();
+    }
+
+    private void pickFolder() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(i, PICK_FOLDER);
+    }
+
+    private void pickZip() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(i, PICK_ZIP);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (requestCode == PICK_FOLDER) {
+            final int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try { getContentResolver().takePersistableUriPermission(uri, flags); } catch (Exception ignored) { }
+            inspectFolder(uri);
+        } else if (requestCode == PICK_ZIP) {
+            inspectZip(uri);
+        }
+    }
+
+    private void inspectFolder(Uri tree) {
+        new Thread(() -> {
+            int exe = 0, utoc = 0, ucas = 0, pak = 0, visited = 0;
+            ArrayDeque<Uri> pending = new ArrayDeque<>();
+            Set<String> seen = new HashSet<>();
+            pending.add(DocumentsContract.buildDocumentUriUsingTree(tree,
+                DocumentsContract.getTreeDocumentId(tree)));
+            while (!pending.isEmpty() && visited < 20000) {
+                Uri parent = pending.removeFirst();
+                String id = DocumentsContract.getDocumentId(parent);
+                if (!seen.add(id)) continue;
+                Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+                try (Cursor c = getContentResolver().query(children,
+                    new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+                    if (c == null) continue;
+                    while (c.moveToNext() && visited < 20000) {
+                        visited++;
+                        String childId = c.getString(0);
+                        String name = c.getString(1);
+                        String mime = c.getString(2);
+                        String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+                        if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                            pending.add(DocumentsContract.buildDocumentUriUsingTree(tree, childId));
+                        } else if (lower.endsWith(".exe")) exe++;
+                        else if (lower.endsWith(".utoc")) utoc++;
+                        else if (lower.endsWith(".ucas")) ucas++;
+                        else if (lower.endsWith(".pak")) pak++;
+                    }
+                } catch (Exception ignored) { }
+            }
+            final String report = buildReport("FOLDER", exe, utoc, ucas, pak, visited);
+            runOnUiThread(() -> libraryText.setText(report));
+        }).start();
+    }
+
+    private void inspectZip(Uri uri) {
+        new Thread(() -> {
+            File temp = new File(getCacheDir(), "selected-game.zip");
+            int exe = 0, utoc = 0, ucas = 0, pak = 0, entries = 0;
+            String error = null;
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(temp)) {
+                if (in == null) throw new IllegalStateException("Cannot open selected ZIP");
+                byte[] buffer = new byte[1024 * 1024];
+                int n;
+                while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            } catch (Exception e) { error = e.getMessage(); }
+            if (error == null) {
+                try (ZipFile z = new ZipFile(temp)) {
+                    Enumeration<? extends ZipEntry> all = z.entries();
+                    while (all.hasMoreElements() && entries < 200000) {
+                        ZipEntry e = all.nextElement();
+                        if (e.isDirectory()) continue;
+                        entries++;
+                        String name = e.getName().toLowerCase(Locale.ROOT);
+                        if (name.endsWith(".exe")) exe++;
+                        else if (name.endsWith(".utoc")) utoc++;
+                        else if (name.endsWith(".ucas")) ucas++;
+                        else if (name.endsWith(".pak")) pak++;
+                    }
+                } catch (Exception e) { error = "ZIP unreadable: " + e.getMessage(); }
+            }
+            final String report = error == null ? buildReport("ZIP", exe, utoc, ucas, pak, entries) : "ZIP ERROR: " + error;
+            runOnUiThread(() -> libraryText.setText(report));
+            // The temporary ZIP is only inspected, not extracted or executed.
+            //noinspection ResultOfMethodCallIgnored
+            temp.delete();
+        }).start();
+    }
+
+    private String buildReport(String source, int exe, int utoc, int ucas, int pak, int total) {
+        boolean unreal = utoc > 0 && ucas > 0;
+        return source + " SCAN COMPLETE\nFILES CHECKED: " + total +
+            "\nEXE: " + exe + "   UTOC: " + utoc + "   UCAS: " + ucas + "   PAK: " + pak +
+            (unreal ? "\nUNREAL IOSTORE CONTENT DETECTED" : "\nUNREAL IOSTORE PAIR NOT FOUND") +
+            "\nSTATUS: FILES IDENTIFIED ONLY — WINDOWS GAME RUNTIME NOT CONNECTED";
     }
 
     private void addPreset(LinearLayout row, String name, int scale) {
@@ -121,16 +253,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         super.onResume();
         if (gyro != null) sensorManager.registerListener(this, gyro, SensorManager.SENSOR_DELAY_GAME);
     }
-
     @Override protected void onPause() {
         super.onPause();
         sensorManager.unregisterListener(this);
-        stats.removeCallbacks(updateStats);
+        if (stats != null) stats.removeCallbacks(updateStats);
     }
-
-    @Override public void onSensorChanged(SensorEvent e) {
-        gx = e.values[0]; gy = e.values[1]; gz = e.values[2];
-    }
-
+    @Override public void onSensorChanged(SensorEvent e) { gx=e.values[0]; gy=e.values[1]; gz=e.values[2]; }
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 }
